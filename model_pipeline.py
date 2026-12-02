@@ -136,3 +136,20 @@ def load_model(path="model.joblib"):
     obj = joblib.load(path)
     print(f"Objet chargé depuis : {path}")
     return obj
+def predict(model, preprocessor, features: dict):
+    """
+    Prédit le churn pour un client.
+
+    Args:
+        model: modèle entraîné.
+        preprocessor: ColumnTransformer ajusté sur le train.
+        features (dict): caractéristiques brutes du client.
+
+    Returns:
+        tuple: (classe prédite 0/1, probabilité de churn)
+    """
+    df = pd.DataFrame([features])
+    X = preprocessor.transform(df)
+    pred = int(model.predict(X)[0])
+    proba = float(model.predict_proba(X)[0][1])
+    return pred, proba

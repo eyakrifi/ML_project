@@ -1,3 +1,4 @@
+import os   
 import shutil
 import argparse
 import subprocess
@@ -21,7 +22,8 @@ CSV_PATH = "Churn_Modelling.csv"
 TARGET = "Exited"
 MODEL_PATH = "model.joblib"
 PREPROCESSOR_PATH = "preprocessor.joblib"
-
+REPO_URL = os.getenv("REPO_URL", "https://github.com/eyakrifi/ML_Project.git")   # <- à ajouter
+REPO_DIR = os.getenv("REPO_DIR", "projet_recupere") 
 TEST_CODE = """import numpy as np
 import pytest
 
@@ -139,7 +141,22 @@ def evaluate_model_task(model, data):
     _, X_test, _, y_test, _ = data
     return evaluate_model(model, X_test, y_test)
 
-
+@task(name="clone-repo")
+def clone_repo():
+    if Path(REPO_DIR, ".git").exists():
+        run_cmd(["git", "-C", REPO_DIR, "pull"])
+    else:
+        run_cmd(["git", "clone", REPO_URL, REPO_DIR])
+@task(name="run-api")
+def run_api():
+    logger = get_run_logger()
+    logger.info("Démarrage de FastAPI sur http://127.0.0.1:8000/docs")
+    # subprocess.run direct (et non run_cmd) : le serveur tourne en continu,
+    # run_cmd attendrait la fin du processus avant d'afficher les logs.
+    subprocess.run(
+        [sys.executable, "-m", "uvicorn", "app:app", "--host", "0.0.0.0", "--port", "8000"],
+        check=True,
+    )
 # ------------------------------------------------------------------ FLOWS
 @flow(name="install")
 def install_flow():
@@ -176,12 +193,19 @@ def clean_flow():
 
 @flow(name="all")
 def all_flow():
+    clone_repo() 
     code_flow()  # suivi du code avant la préparation des données
     data = prepare_data_task()
     model = train_model_task(data)
     save_model_task(model, data)
     return evaluate_model_task(model, data)
 
+@flow(name="clone")
+def clone_flow():
+    clone_repo()
+@flow(name="api")
+def api_flow():
+    run_api()
 
 FLOWS = {
     "all": all_flow,
@@ -191,6 +215,8 @@ FLOWS = {
     "code": code_flow,
     "install": install_flow,
     "clean": clean_flow,
+    "clone": clone_flow,
+    "api": api_flow,  
 }
 
 if __name__ == "__main__":
