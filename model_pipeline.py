@@ -1,4 +1,6 @@
 import os
+import mlflow
+import mlflow.sklearn
 
 import joblib
 import pandas as pd
@@ -17,6 +19,9 @@ from sklearn.preprocessing import OneHotEncoder, StandardScaler
 
 # Colonnes d'identification sans valeur prédictive (supprimées si présentes)
 ID_COLUMNS = ["RowNumber", "CustomerId", "Surname"]
+MLFLOW_TRACKING_URI = "sqlite:///mlflow.db"
+MLFLOW_EXPERIMENT = "Churn_Prediction"
+REGISTERED_MODEL_NAME = "churn_random_forest"
 
 
 def prepare_data(csv_path, target_col="Exited", test_size=0.2, random_state=42):
@@ -153,3 +158,33 @@ def predict(model, preprocessor, features: dict):
     pred = int(model.predict(X)[0])
     proba = float(model.predict_proba(X)[0][1])
     return pred, proba
+def log_run_mlflow(model, metrics, params, preprocessor_path="preprocessor.joblib"):
+    """
+    Enregistre une exécution dans MLflow : hyperparamètres, métriques,
+    modèle et préprocesseur.
+
+    Args:
+        model: modèle scikit-learn entraîné.
+        metrics (dict): métriques retournées par evaluate_model.
+        params (dict): hyperparamètres du modèle.
+        preprocessor_path (str): fichier du préprocesseur à joindre en artefact.
+
+    Returns:
+        str: identifiant du run MLflow.
+    """
+    mlflow.set_tracking_uri(MLFLOW_TRACKING_URI)
+    mlflow.set_experiment(MLFLOW_EXPERIMENT)
+
+    with mlflow.start_run(run_name="random_forest") as run:
+        mlflow.log_params(params)
+        mlflow.log_metrics({k: float(v) for k, v in metrics.items()})
+        mlflow.sklearn.log_model(
+            model,
+            artifact_path="model",
+            registered_model_name=REGISTERED_MODEL_NAME,
+            skops_trusted_types=["sklearn.tree._tree.Tree"],
+        )
+        if os.path.isfile(preprocessor_path):
+            mlflow.log_artifact(preprocessor_path)
+        print(f"Run MLflow enregistré : {run.info.run_id}")
+        return run.info.run_id

@@ -22,3 +22,4 @@ fastapi==0.139.2
 uvicorn==0.54.0
 fastapi==0.139.2
 uvicorn==0.54.0
+mlflow==3.18.0

@@ -8,6 +8,7 @@ from model_pipeline import (
     prepare_data,
     save_model,
     train_model,
+    log_run_mlflow,
 )
 
 ORDER = ["prepare", "train", "evaluate", "save", "load"]
@@ -46,7 +47,7 @@ def run_pipeline(
 
     # 3) EVALUATE
     print(">>> [3/5] evaluate_model : évaluation...")
-    evaluate_model(model, X_test, y_test)
+    metrics = evaluate_model(model, X_test, y_test)
     if last < 3:
         return
 
@@ -54,6 +55,7 @@ def run_pipeline(
     print(">>> [4/5] save_model : sauvegarde...")
     save_model(model, model_path)
     save_model(preprocessor, preprocessor_path)
+    log_run_mlflow(model, metrics, model.get_params(), preprocessor_path) 
     if last < 4:
         return
 

@@ -10,6 +10,7 @@ from prefect import flow, get_run_logger, task
 from model_pipeline import (
     evaluate_model,
     load_model,
+    log_run_mlflow,
     prepare_data,
     save_model,
     train_model,
@@ -157,6 +158,24 @@ def run_api():
         [sys.executable, "-m", "uvicorn", "app:app", "--host", "0.0.0.0", "--port", "8000"],
         check=True,
     )
+@task(name="mlflow-tracking")
+def track_mlflow_task(model, data):
+    _, X_test, _, y_test, _ = data
+    metrics = evaluate_model(model, X_test, y_test)
+    return log_run_mlflow(model, metrics, model.get_params(), PREPROCESSOR_PATH)
+
+
+@task(name="mlflow-ui")
+def run_mlflow_ui():
+    # subprocess.run direct : l'interface tourne en continu
+    subprocess.run(
+        [
+            sys.executable, "-m", "mlflow", "ui",
+            "--backend-store-uri", "sqlite:///mlflow.db",
+            "--host", "0.0.0.0", "--port", "5000",
+        ],
+        check=True,
+    )
 # ------------------------------------------------------------------ FLOWS
 @flow(name="install")
 def install_flow():
@@ -177,6 +196,7 @@ def train_flow():
     data = prepare_data_task()
     model = train_model_task(data)
     save_model_task(model, data)
+    track_mlflow_task(model, data)
 
 
 @flow(name="evaluate")
@@ -190,7 +210,9 @@ def evaluate_flow():
 def clean_flow():
     clean_artifacts()
 
-
+@flow(name="mlflow")
+def mlflow_flow():
+    run_mlflow_ui()
 @flow(name="all")
 def all_flow():
     clone_repo() 
@@ -216,7 +238,8 @@ FLOWS = {
     "install": install_flow,
     "clean": clean_flow,
     "clone": clone_flow,
-    "api": api_flow,  
+    "api": api_flow,
+    "mlflow": mlflow_flow,  
 }
 
 if __name__ == "__main__":
