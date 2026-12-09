@@ -229,6 +229,44 @@ def clone_flow():
 def api_flow():
     run_api()
 
+IMAGE_LOCAL = "eya_krifi_classe_mlops"
+IMAGE_HUB = "eyakrifi/eya_krifi_classe_mlops:latest"
+CONTAINER_NAME = "api_container"
+
+
+@task(name="Docker build", retries=1)
+def docker_build():
+    subprocess.run(["docker", "build", "-t", IMAGE_LOCAL, "."], check=True)
+
+
+@task(name="Docker tag")
+def docker_tag():
+    subprocess.run(["docker", "tag", IMAGE_LOCAL, IMAGE_HUB], check=True)
+
+
+@task(name="Docker push", retries=2, retry_delay_seconds=10)
+def docker_push():
+    subprocess.run(["docker", "push", IMAGE_HUB], check=True)
+
+
+@task(name="Docker run")
+def docker_run():
+    # supprime l'ancien conteneur s'il existe
+    subprocess.run(["docker", "rm", "-f", CONTAINER_NAME], check=False)
+    subprocess.run(
+        ["docker", "run", "-d", "-p", "8000:8000",
+         "--name", CONTAINER_NAME, IMAGE_LOCAL],
+        check=True,
+    )
+
+
+@flow(name="CD")
+def cd():
+    docker_build()
+    docker_tag()
+    docker_push()
+    docker_run()
+
 FLOWS = {
     "all": all_flow,
     "train": train_flow,
@@ -239,11 +277,14 @@ FLOWS = {
     "clean": clean_flow,
     "clone": clone_flow,
     "api": api_flow,
-    "mlflow": mlflow_flow,  
+    "mlflow": mlflow_flow,
+    "cd": cd,  
 }
+
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--flow", choices=FLOWS.keys(), default="all")
     args = parser.parse_args()
     FLOWS[args.flow]()
+   

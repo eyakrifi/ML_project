@@ -1,0 +1,30 @@
+services:
+  api:
+    image: eyakrifi/eya_krifi_classe_mlops:latest
+    container_name: api_container
+    ports:
+      - "8000:8000"
+    restart: unless-stopped
+
+  ui:
+    build: ./ui
+    image: eyakrifi/eya_krifi_classe_ui:latest
+    container_name: ui_container
+    environment:
+      - API_URL=http://api:8000
+    ports:
+      - "8501:8501"
+    depends_on:
+      - api
+
+  mlflow:
+    build: ./mlflow_server
+    image: eyakrifi/eya_krifi_classe_mlflow:latest
+    container_name: mlflow_container
+    ports:
+      - "5000:5000"
+    volumes:
+      - mlflow_data:/mlflow
+
+volumes:
+  mlflow_data:
