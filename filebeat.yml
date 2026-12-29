@@ -1,0 +1,7 @@
+filebeat.inputs:
+  - type: filestream
+    id: app-logs
+    paths: ["/app/logs/*.log"]
+    prospector.scanner.fingerprint.enabled: false
+output.logstash:
+  hosts: ["logstash:5044"]
